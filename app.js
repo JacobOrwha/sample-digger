@@ -248,10 +248,18 @@ function start(r) {
   api.then(() => {
     if (cur !== r) return;
     player = new YT.Player('yp', {videoId: r.v, playerVars: {playsinline: 1, autoplay: 1, rel: 0}, events: {
-      onReady: e => e.target.playVideo(),
-      onStateChange: e => { if (e.data === 1 && !mark(r.id).h) set(r.id, {h: Date.now(), r}); },
+      onReady: e => { e.target.playVideo(); watch(r); },
       onError: () => { if (cur === r) say('This video will not play here. Try the YouTube button'); }}});
   }, () => { picture(r); say('Could not reach YouTube'); });
+}
+// YouTube does not always report that a video has started, so the clock decides when it counts as heard.
+let watchT;
+function watch(r) {
+  clearInterval(watchT);
+  watchT = setInterval(() => {
+    if (cur !== r || !player) return clearInterval(watchT);
+    if (time() > 1) { clearInterval(watchT); if (!mark(r.id).h) set(r.id, {h: Date.now()}); }
+  }, 500);
 }
 const time = () => { const t = player?.getCurrentTime?.(); return typeof t === 'number' ? t : null; };
 
