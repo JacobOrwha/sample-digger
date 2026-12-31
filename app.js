@@ -124,6 +124,7 @@ const byId = Object.fromEntries(crate.map(r => [r.id, r]));
 // marks: id -> {h heard at, k kept at, n note, b tapped bpm, t changed at, r the record itself when it is not in the starter crate}
 let marks = load('digger-marks', {}), F = {g: '', s: '', p: '', d: '', b: '', ...load('digger-filters', {})};
 let token = load('digger-discogs', ''), songKey = load('digger-getsong', '');
+let dead = load('digger-dead', {}), skips = 0, dealt = null;
 let cur, past = [], seen = new Set, page = 0, job = 0, taps = [], turn = 0;
 const mark = id => marks[id] || {h: 0, k: 0, n: '', b: 0};
 const rec = id => byId[id] || marks[id]?.r;
@@ -168,9 +169,11 @@ async function randomPage() {
   return j.results.sort(() => Math.random() - .5);
 }
 const videoId = u => { const m = /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{11})/.exec(u || ''); return m && m[1]; };
-const thumb = v => `https://i.ytimg.com/vi/${v}/hqdefault.jpg`;
-// YouTube answers with a small grey picture when a video is gone.
-const alive = v => new Promise(ok => { const i = new Image, t = setTimeout(() => ok(false), 6000); i.onload = () => { clearTimeout(t); ok(i.naturalWidth > 120); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = thumb(v); });
+// Asks YouTube whether the video still exists and may play on other sites. Many music videos may not.
+async function alive(v) {
+  try { return (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v), {signal: AbortSignal.timeout(6000)})).ok; }
+  catch { return navigator.onLine; }
+}
 const clean = s => String(s).replace(/ \(\d+\)$/, '');
 async function songTempo(r) {
   if (!songKey) return 0;
@@ -194,7 +197,7 @@ async function dig(fresh, mine) {
       const m = await discogs('/masters/' + Number(x.master_id || x.id));
       if (mine !== job) return;
       const a = clean(m?.artists?.map(q => clean(q.name)).join(', ') || 'Unknown artist');
-      const vs = (m?.videos || []).filter(v => v.embed !== false && videoId(v.uri) && (v.duration || 0) < 1500).map(v => ({...v, id: videoId(v.uri)})).filter(v => !seen.has('yt-' + v.id) && !(fresh && mark('yt-' + v.id).h));
+      const vs = (m?.videos || []).filter(v => v.embed !== false && videoId(v.uri) && (v.duration || 0) < 1500).map(v => ({...v, id: videoId(v.uri)})).filter(v => !dead[v.id] && !seen.has('yt-' + v.id) && !(fresh && mark('yt-' + v.id).h));
       if (!vs.length) continue;
       const v = pick(vs);
       if (!await alive(v.id)) continue;
@@ -224,42 +227,40 @@ async function deal(fresh) {
     const r = await dig(fresh, mine);
     if (mine !== job) return;
     if (!r) say('Nothing found this time. Press again, or loosen a filter');
-    else { show(r); if (F.b && songKey && band(r) !== F.b) say(r.bpm ? 'No tempo match found. This one is close to your other filters' : 'No tempo listed for this one. Try Tap Tempo'); }
+    else { show(r); dealt = {r, fresh}; if (F.b && songKey && band(r) !== F.b) say(r.bpm ? 'No tempo match found. This one is close to your other filters' : 'No tempo listed for this one. Try Tap Tempo'); }
   } catch (e) { if (mine === job) say(e instanceof Stop ? e.message : 'Something went wrong. Try again'); }
   finally { if (mine === job) { document.body.classList.remove('busy'); draw(); } }
 }
 
 // ---- Picture and player ----
-let player, api;
+let player, api, watchT;
 function drawing(r) {
   let h = 7, s = ''; for (const c of r.id) h = (h * 31 + c.charCodeAt()) >>> 0;
   const n = k => (h >>> k) % 7;
   for (let i = 0; i < 52; i++) { const v = Math.abs(Math.sin(i * (.3 + n(3) * .09)) * Math.cos(i * .13 + n(6))) * (36 - i % (6 + n(9)) * 3) + 1; s += `<rect x="${4 + i * 3}" y="${45 - v}" width="2" height="${v * 2}" fill="${i > 18 + n(5) * 3 ? '#4a4a4a' : '#fff'}"/>`; }
   return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${s}<rect x="${24 + (h >>> 4) % 110}" width="1.4" height="90" fill="#8462ff"/></svg>`;
 }
+// YouTube's own player is there from the start, because iPhones and iPads only play when you tap the player itself.
 function picture(r) {
-  try { player?.destroy?.(); } catch {} player = null;
-  $('pic').innerHTML = r.v ? `<img src="${thumb(r.v)}" alt=""><button id="cover" aria-label="Play ${esc(r.t)}"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="37" fill="#fff"/><path d="M30 23L55 38L30 53z"/></svg></button>` : drawing(r);
-  if (r.v) $('cover').onclick = () => start(r);
-}
-function start(r) {
-  $('pic').innerHTML = '<div id="yp"></div>';
+  player = null; clearInterval(watchT);
+  if (!r.v) { $('pic').innerHTML = drawing(r); return; }
+  const f = document.createElement('iframe');
+  f.id = 'yp'; f.title = 'Video: ' + r.t; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = `https://www.youtube.com/embed/${r.v}?playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+  $('pic').replaceChildren(f);
   api ||= new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { api = null; no(); }; document.head.append(s); });
   api.then(() => {
-    if (cur !== r) return;
-    player = new YT.Player('yp', {videoId: r.v, playerVars: {playsinline: 1, autoplay: 1, rel: 0}, events: {
-      onReady: e => { e.target.playVideo(); watch(r); },
-      onError: () => { if (cur === r) say('This video will not play here. Try the YouTube button'); }}});
-  }, () => { picture(r); say('Could not reach YouTube'); });
+    if (cur !== r || !f.isConnected) return;
+    const p = player = new YT.Player(f, {events: {onError: e => { if (cur === r && player === p) broken(r, e.data); }}});
+    // Counts as heard once the record itself is playing, not an advert.
+    watchT = setInterval(() => { if (player === p && p.getPlayerState?.() === 1 && time() > 1) { clearInterval(watchT); skips = 0; if (!mark(r.id).h) set(r.id, {h: Date.now()}); } }, 500);
+  }, () => {});
 }
-// YouTube does not always report that a video has started, so the clock decides when it counts as heard.
-let watchT;
-function watch(r) {
-  clearInterval(watchT);
-  watchT = setInterval(() => {
-    if (cur !== r || !player) return clearInterval(watchT);
-    if (time() > 1) { clearInterval(watchT); if (!mark(r.id).h) set(r.id, {h: Date.now()}); }
-  }, 500);
+function broken(r, code) {
+  if (![2, 100, 101, 150].includes(code)) return say(`YouTube could not play this here (error ${code}). Try the YouTube button`);
+  dead[r.v] = 1; store('digger-dead', dead);
+  if (dealt?.r === r && skips < 5) { skips++; say('That one only plays on YouTube. Finding another'); past = past.filter(x => x !== r); cur = past.pop() || cur; deal(dealt.fresh); }
+  else say('This one only plays on YouTube. Use the YouTube button');
 }
 const time = () => { const t = player?.getCurrentTime?.(); return typeof t === 'number' ? t : null; };
 
@@ -327,8 +328,8 @@ $('back').onclick = () => { if (past.length) show(past.pop(), true); };
 $('find').onclick = () => { if (!mark(cur.id).h) { set(cur.id, {h: Date.now()}); say('Marked as heard. Tap Heard to undo'); } };
 $('heard').onclick = () => set(cur.id, {h: mark(cur.id).h ? 0 : Date.now()});
 $('keep').onclick = () => { const k = mark(cur.id).k; set(cur.id, {k: k ? 0 : Date.now()}); say(k ? 'Taken out of Kept' : 'Kept'); };
-$('spot').onclick = () => { const d = player?.getDuration?.(); if (d) player.seekTo(Math.random() * d * .9, true); else say('Play it first'); };
-$('stamp').onclick = () => { const t = time(); if (t === null) return say('Play it first'); const s = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); $('note').value = ($('note').value ? $('note').value + ', ' : '') + s + ' '; set(cur.id, {n: $('note').value, k: mark(cur.id).k || Date.now()}); $('note').focus(); };
+$('spot').onclick = () => { const d = player?.getDuration?.(); if (d && [1, 2, 3].includes(player.getPlayerState())) player.seekTo(Math.random() * d * .9, true); else say('Play it first'); };
+$('stamp').onclick = () => { const t = time(); if (!t) return say('Play it first'); const s = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); $('note').value = ($('note').value ? $('note').value + ', ' : '') + s + ' '; set(cur.id, {n: $('note').value, k: mark(cur.id).k || Date.now()}); $('note').focus(); };
 let tapT;
 $('tap').onclick = () => {
   const t = performance.now(); if (taps.length && t - taps.at(-1) > 2500) taps = []; taps.push(t); if (taps.length > 9) taps.shift(); clearTimeout(tapT);
