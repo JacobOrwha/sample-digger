@@ -243,7 +243,11 @@ function drawing(r) {
 // YouTube's own player is there from the start, because iPhones and iPads only play when you tap the player itself.
 function picture(r) {
   player = null; clearInterval(watchT);
-  if (!r.v) { $('pic').innerHTML = drawing(r); return; }
+  if (!r.v) {
+    $('pic').innerHTML = drawing(r) + `<div id="novid"><p>${token ? 'This starter record has no video' : 'Videos need your Discogs token on this device'}</p><button class="lit" id="fixit">${token ? 'Dig for one that plays' : 'Open Set Up'}</button></div>`;
+    $('fixit').onclick = () => { if (token) deal(true); else { page = 3; draw(); $('tok').focus(); } };
+    return;
+  }
   const f = document.createElement('iframe');
   f.id = 'yp'; f.title = 'Video: ' + r.t; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
   f.src = `https://www.youtube.com/embed/${r.v}?playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
@@ -345,10 +349,10 @@ $('list').onclick = e => { const b = e.target.closest('button'); if (b) { page =
 $('toksave').onclick = async () => {
   const v = $('tok').value.trim(); if (!v) return $('tokmsg').textContent = 'Paste your token first.';
   const old = token; token = v; $('tokmsg').textContent = 'Checking.';
-  try { const j = await discogs('/database/search', {type: 'master', genre: 'Jazz', per_page: 1}); store('digger-discogs', v); $('tok').value = ''; $('tokmsg').textContent = `Working. Discogs has ${Number(j.pagination.items).toLocaleString()} jazz records to dig through.`; filt(); }
+  try { const j = await discogs('/database/search', {type: 'master', genre: 'Jazz', per_page: 1}); store('digger-discogs', v); $('tok').value = ''; $('tokmsg').textContent = `Working. Discogs has ${Number(j.pagination.items).toLocaleString()} jazz records to dig through.`; filt(); page = 0; draw(); scrollTo(0, 0); say('Discogs is connected'); deal(true); }
   catch (e) { token = old; $('tokmsg').textContent = e.message + '.'; }
 };
-$('tokdel').onclick = () => { token = ''; store('digger-discogs', ''); $('tokmsg').textContent = 'Removed. You are back on the starter crate.'; filt(); };
+$('tokdel').onclick = () => { token = ''; store('digger-discogs', ''); $('tokmsg').textContent = 'Removed. You are back on the starter crate.'; filt(); show(cur, true); };
 $('gssave').onclick = () => { songKey = $('gs').value.trim(); store('digger-getsong', songKey); $('gs').value = ''; say(songKey ? 'Saved' : 'Paste a key first'); filt(); };
 $('gsdel').onclick = () => { songKey = ''; store('digger-getsong', ''); say('Removed'); filt(); };
 $('copy').onclick = async () => { const s = JSON.stringify(marks); try { await navigator.clipboard.writeText(s); say('Copied'); } catch { $('box').value = s; $('box').select(); say('Copy the text in the box'); } };
@@ -367,3 +371,4 @@ $('paste').onclick = () => {
 filters();
 { const l = load('digger-last', null); show(l && (byId[l.id] || l.v) ? byId[l.id] || l : byId['dorothy-ashby-come-live-with-me']); }
 wild();
+if (token && !cur.v) deal(true); // with Discogs connected, open on something that plays
