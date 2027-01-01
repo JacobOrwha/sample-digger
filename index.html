@@ -13,8 +13,8 @@ h1,h2,h3,p{margin:0}
 button,.go,input,select{font:inherit;color:inherit;min-height:46px;border-radius:7px;border:0;background:var(--g1);width:100%}
 button{cursor:pointer;padding:0 10px}button:disabled{color:#777;cursor:default}
 :focus-visible{outline:3px solid var(--pur);outline-offset:2px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #fff;border-radius:8px;overflow:hidden}
-.tabs button{background:none;border-radius:0;font-size:19px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid #fff;border-radius:8px;overflow:hidden}
+.tabs button{background:none;border-radius:0;font-size:19px;padding:0 4px}
 [aria-pressed=true],.tabs [aria-pressed=true],.lit{background:#fff;color:#000}
 .stat{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:8px 2px}
 .stat>:last-child{text-align:right}h1{font-size:18px;font-weight:600}
@@ -51,7 +51,7 @@ footer{color:var(--dim);font-size:15px;padding-block:26px 80px}
 #pic>*{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
 .busy #pic{opacity:.45}#novid{display:grid;place-content:center;justify-items:center;gap:10px;padding:12px;text-align:center;background:#000b}#novid button{width:auto;padding:0 20px}a{color:#fff}#set section{max-width:640px}#set p{margin-bottom:8px}#src a{font-size:15px}
 </style></head><body>
-<header><div class="tabs" role="group" aria-label="Pages"><button id="t0">Dig</button><button id="t1">Kept</button><button id="t2">Heard</button><button id="t3">Set Up</button></div>
+<header><div class="tabs" role="group" aria-label="Pages"><button id="t0">Dig</button><button id="t1">Kept</button><button id="t2">Heard</button><button id="t4">Tapes</button><button id="t3">Set Up</button></div>
 <div class="stat"><h1>Sample digger</h1><span class="pill" id="left"></span><span class="dim" id="tally"></span></div></header>
 <main><div id="dig"><div>
 <div id="pic"></div>
@@ -69,6 +69,7 @@ footer{color:var(--dim);font-size:15px;padding-block:26px 80px}
 <section><h3>Wild search</h3><p class="dim">Makes up a YouTube search from your filters.</p><p class="q" id="wq"></p><div class="two"><button id="wild">Another One</button><a class="go" id="wyt" target="_blank" rel="noopener">Search It</a></div></section>
 </div></div>
 <div id="lists" hidden><ul id="list"></ul></div>
+<div id="tapes" hidden><div id="tape"></div></div>
 <div id="set" hidden>
 <section><h3>Discogs catalogue</h3><p class="dim">Opens up the whole Discogs catalogue. Sign in to Discogs, open <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">developer settings</a>, press Generate token and paste it here. It stays in this browser and is only sent to Discogs. Treat it like a password.</p><label class="lab" for="tok">Discogs token</label><input id="tok" type="password" autocomplete="off"><div class="two"><button id="toksave" class="lit">Save and Check</button><button id="tokdel">Remove</button></div><p id="tokmsg" role="status" style="margin-top:8px"></p></section>
 <section><h3>Tempo lookup</h3><p class="dim">Optional. Looks tempos up on <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a> so the tempo filter works on Discogs records. Rarer records may not be listed. <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">Ask for a free key</a>.</p><label class="lab" for="gs">GetSongBPM key</label><input id="gs" type="password" autocomplete="off"><div class="two"><button id="gssave">Save</button><button id="gsdel">Remove</button></div></section>
@@ -76,4 +77,4 @@ footer{color:var(--dim);font-size:15px;padding-block:26px 80px}
 </div></main>
 <footer>To sample, open SAMPLE RECORD on the MPC, choose USB-C, then play the video. This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. Discogs is a trademark of Zink Media, LLC. Tempo lookups by <a href="https://getsongbpm.com">GetSongBPM.com</a>.</footer>
 <div id="toast" role="status"></div>
-<script src="app.js?4"></script></body></html>
+<script src="app.js?5"></script><script src="tapes.js?1"></script></body></html>

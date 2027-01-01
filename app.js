@@ -306,8 +306,8 @@ function draw() {
   $('bpm').textContent = b ? b + ' BPM' : cur.b ? TEMPO[cur.b] + ' tempo, a guess' : 'Tempo unknown';
   const v = b || {S: 72, M: 96, F: 124}[cur.b] || 40;
   $('hand').setAttribute('transform', `rotate(${Math.max(-135, Math.min(135, (v - 110) / 70 * 135))} 28 28)`);
-  [0, 1, 2, 3].forEach(i => $('t' + i).setAttribute('aria-pressed', i === page));
-  $('dig').hidden = page !== 0; $('lists').hidden = page !== 1 && page !== 2; $('set').hidden = page !== 3;
+  [0, 1, 2, 3, 4].forEach(i => $('t' + i).setAttribute('aria-pressed', i === page));
+  $('dig').hidden = page !== 0; $('lists').hidden = page !== 1 && page !== 2; $('set').hidden = page !== 3; $('tapes').hidden = page !== 4; window.tapesPage?.(page === 4);
   chips();
   if (page === 1 || page === 2) {
     const q = page === 1 ? 'k' : 'h', l = Object.keys(marks).filter(i => marks[i][q] && rec(i)).sort((x, y) => marks[y][q] - marks[x][q]);
@@ -343,7 +343,7 @@ $('tap').onclick = () => {
 };
 $('note').oninput = () => set(cur.id, {n: $('note').value});
 $('wild').onclick = wild;
-[0, 1, 2, 3].forEach(i => $('t' + i).onclick = () => { page = i; if (i) try { player?.pauseVideo?.(); } catch {} draw(); });
+[0, 1, 2, 3, 4].forEach(i => $('t' + i).onclick = () => { page = i; if (i) try { player?.pauseVideo?.(); } catch {} draw(); });
 $('list').onclick = e => { const b = e.target.closest('button'); if (b) { page = 0; show(rec(b.dataset.id)); scrollTo(0, 0); } };
 
 $('toksave').onclick = async () => {
